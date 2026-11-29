@@ -6,10 +6,10 @@ import { generateCommentReplyEmail } from '@/lib/email';
 import { verifyUnsubscribeToken } from '@/lib/unsubscribeToken';
 import { clientMock, queryMock } from '@/__tests__/supabaseMock';
 
-const mockSendEmail = jest.fn<Promise<{ id: string }>, [unknown]>(async () => ({ id: 'm1' }));
+const mockSendTracked = jest.fn<Promise<{ id: string }>, [unknown, unknown]>(async () => ({ id: 'm1' }));
 jest.mock('@/lib/email', () => ({
   ...jest.requireActual('@/lib/email'),
-  sendEmail: (options: unknown) => mockSendEmail(options),
+  sendTrackedEmail: (tracking: unknown, mail: unknown) => mockSendTracked(tracking, mail),
 }));
 
 let adminClient: ReturnType<typeof clientMock>;
@@ -31,7 +31,7 @@ const reply = {
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SITE_URL = SITE;
   process.env.UNSUBSCRIBE_SECRET = 'test-secret-value';
-  mockSendEmail.mockClear();
+  mockSendTracked.mockClear();
 });
 
 describe('generateCommentReplyEmail', () => {
@@ -71,9 +71,13 @@ describe('generateCommentReplyEmail', () => {
 });
 
 describe('notifyCommentReply', () => {
+  let logInsert: ReturnType<typeof queryMock>;
+  let logUpdate: ReturnType<typeof queryMock>;
   const withEmail = (data: unknown) => {
     const lookup = queryMock({ data });
-    adminClient = clientMock({ comment_emails: [lookup] });
+    logInsert = queryMock({ data: { id: 'log-1' } });
+    logUpdate = queryMock();
+    adminClient = clientMock({ comment_emails: [lookup], email_logs: [logInsert, logUpdate] });
     return lookup;
   };
 
@@ -83,8 +87,8 @@ describe('notifyCommentReply', () => {
     await notifyCommentReply(reply);
 
     expect(lookup.argsOf('eq')).toEqual([['comment_id', PARENT_ID]]);
-    expect(mockSendEmail).toHaveBeenCalledTimes(1);
-    expect(mockSendEmail.mock.calls[0][0]).toMatchObject({
+    expect(mockSendTracked).toHaveBeenCalledTimes(1);
+    expect(mockSendTracked.mock.calls[0][1]).toMatchObject({
       to: 'ada@example.com',
       subject: 'Desmond replied to your comment on “Rain & Salt”',
       headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -94,22 +98,35 @@ describe('notifyCommentReply', () => {
   it('sends nothing when the answered comment left no email', async () => {
     withEmail(null);
     await notifyCommentReply(reply);
-    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockSendTracked).not.toHaveBeenCalled();
   });
 
   it('sends nothing when someone answers their own comment', async () => {
     withEmail({ email: 'ada@example.com', comment: { content: 'x' } });
     await notifyCommentReply({ ...reply, replierEmail: 'ada@example.com' });
-    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockSendTracked).not.toHaveBeenCalled();
   });
 
   it('never throws: a failed send is logged, the reply already stands', async () => {
     withEmail({ email: 'ada@example.com', comment: { content: 'x' } });
-    mockSendEmail.mockRejectedValueOnce(new Error('421 try later'));
+    mockSendTracked.mockRejectedValueOnce(new Error('421 try later'));
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     await expect(notifyCommentReply(reply)).resolves.toBeUndefined();
     expect(log).toHaveBeenCalled();
+    expect(logUpdate.argsOf('update')).toEqual([[{ status: 'failed', recipient_count: 0 }]]);
     log.mockRestore();
+  });
+
+  it('logs the reply as a tracked comment-reply send', async () => {
+    withEmail({ email: 'ada@example.com', comment: { content: 'x' } });
+
+    await notifyCommentReply(reply);
+
+    expect(logInsert.argsOf('insert')).toEqual([
+      [{ subject: 'Desmond replied to your comment on “Rain & Salt”', poem_id: null, kind: 'comment_reply', status: 'sending' }],
+    ]);
+    expect(mockSendTracked.mock.calls[0][0]).toEqual({ client: adminClient, logId: 'log-1' });
+    expect(logUpdate.argsOf('update')).toEqual([[{ status: 'sent', recipient_count: 1 }]]);
   });
 });

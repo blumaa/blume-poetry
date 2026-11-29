@@ -12,6 +12,10 @@ import { getSiteUrl } from './config';
 import { poemHref } from './collections';
 import { createUnsubscribeToken } from './unsubscribeToken';
 import { createEmailToken } from './emailToken';
+import { trackedHtml } from './emailTracking';
+import { dropEmailSend, startEmailSend } from './emailLog';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/supabase/types';
 
 /**
  * Build a signed, one-click unsubscribe URL. Carries a tamper-proof token
@@ -145,6 +149,29 @@ export function unsubscribeHeaders(email: string): Record<string, string> {
   };
 }
 
+/** Where a tracked mail's send row goes: the admin client and its email_logs row. */
+export interface EmailTracking {
+  client: SupabaseClient<Database>;
+  logId: string;
+}
+
+/**
+ * Sends one mail with a pixel and tracked links, under a new email_sends row.
+ * A mail that fails to send loses its row, so it is never counted as sent.
+ */
+export async function sendTrackedEmail(
+  { client, logId }: EmailTracking,
+  mail: SendEmailOptions & { to: string }
+) {
+  const sendId = await startEmailSend(client, logId, mail.to);
+  try {
+    return await sendEmail({ ...mail, html: trackedHtml(mail.html, sendId) });
+  } catch (err) {
+    await dropEmailSend(client, sendId);
+    throw err;
+  }
+}
+
 type SubscriberMail = Pick<SendEmailOptions, 'subject' | 'html' | 'text'>;
 
 /** Sends at once per batch; the pooled transport caps the open connections. */
@@ -157,7 +184,8 @@ const SEND_BATCH_SIZE = 50;
  */
 export async function sendToSubscribers(
   recipients: string[],
-  build: (email: string) => SubscriberMail
+  build: (email: string) => SubscriberMail,
+  tracking: EmailTracking
 ): Promise<{ sent: number; failed: string[] }> {
   let sent = 0;
   const failed: string[] = [];
@@ -166,7 +194,7 @@ export async function sendToSubscribers(
     await Promise.all(
       recipients.slice(i, i + SEND_BATCH_SIZE).map(async (email) => {
         try {
-          await sendEmail({ to: email, ...build(email), headers: unsubscribeHeaders(email) });
+          await sendTrackedEmail(tracking, { to: email, ...build(email), headers: unsubscribeHeaders(email) });
           sent++;
         } catch (err) {
           failed.push(email);

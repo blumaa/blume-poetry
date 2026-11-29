@@ -14,6 +14,13 @@ jest.mock('nodemailer', () => ({
   default: { createTransport: jest.fn() },
 }));
 
+const startEmailSend = jest.fn();
+const dropEmailSend = jest.fn();
+jest.mock('@/lib/emailLog', () => ({
+  startEmailSend: (...args: unknown[]) => startEmailSend(...args),
+  dropEmailSend: (...args: unknown[]) => dropEmailSend(...args),
+}));
+
 const createTransport = nodemailer.createTransport as jest.Mock;
 const sendMail = jest.fn();
 
@@ -42,6 +49,8 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SITE_URL = 'https://site.test';
   jest.useFakeTimers();
   sendMail.mockReset();
+  startEmailSend.mockReset().mockImplementation(async (_c: unknown, _l: string, to: string) => `send-${to[0]}`);
+  dropEmailSend.mockReset().mockResolvedValue(undefined);
   createTransport.mockReset().mockReturnValue({ sendMail });
 });
 
@@ -96,13 +105,18 @@ describe('sendEmail', () => {
    stop the rest, and each mail names its one-click unsubscribe (RFC 8058) so
    Gmail and Yahoo accept bulk mail and show their own unsubscribe button. */
 describe('sendToSubscribers', () => {
-  const build = (email: string) => ({ subject: 'New poem', html: `<p>${email}</p>`, text: email });
+  const build = (email: string) => ({
+    subject: 'New poem',
+    html: `<html><body><a href="https://site.test/poems/x">Read</a></body></html>`,
+    text: email,
+  });
+  const tracking = { client: {} as never, logId: 'log-1' };
 
   it('sends one mail per recipient with one-click unsubscribe headers', async () => {
     sendMail.mockResolvedValue({ messageId: 'id' });
     const { sendToSubscribers } = await loadEmail();
 
-    const result = await sendToSubscribers(['a@example.com', 'b@example.com'], build);
+    const result = await sendToSubscribers(['a@example.com', 'b@example.com'], build, tracking);
 
     expect(result).toEqual({ sent: 2, failed: [] });
     const mail = sendMail.mock.calls[0][0];
@@ -118,8 +132,45 @@ describe('sendToSubscribers', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     const { sendToSubscribers } = await loadEmail();
 
-    const result = await sendToSubscribers(['a@example.com', 'b@example.com'], build);
+    const result = await sendToSubscribers(['a@example.com', 'b@example.com'], build, tracking);
 
     expect(result).toEqual({ sent: 1, failed: ['a@example.com'] });
+  });
+
+  it('tracks each mail under its own send id: a pixel, and links through the click route', async () => {
+    sendMail.mockResolvedValue({ messageId: 'id' });
+    const { sendToSubscribers } = await loadEmail();
+
+    await sendToSubscribers(['a@example.com', 'b@example.com'], build, tracking);
+
+    expect(startEmailSend.mock.calls.map((c) => c.slice(1))).toEqual([
+      ['log-1', 'a@example.com'],
+      ['log-1', 'b@example.com'],
+    ]);
+    const html = sendMail.mock.calls[0][0].html;
+    expect(html).toContain('src="https://site.test/api/email/open/send-a"');
+    expect(html).toContain('href="https://site.test/api/email/click/send-a?');
+  });
+
+  it('drops the send row of a mail that failed, so it is not counted as sent', async () => {
+    sendMail.mockRejectedValueOnce(smtpError(550)).mockResolvedValue({ messageId: 'id' });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { sendToSubscribers } = await loadEmail();
+
+    await sendToSubscribers(['a@example.com', 'b@example.com'], build, tracking);
+
+    expect(dropEmailSend.mock.calls.map((c) => c[1])).toEqual(['send-a']);
+  });
+
+  it('sends nothing to a recipient whose send row cannot be written', async () => {
+    startEmailSend.mockRejectedValueOnce(new Error('connection lost'));
+    sendMail.mockResolvedValue({ messageId: 'id' });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { sendToSubscribers } = await loadEmail();
+
+    const result = await sendToSubscribers(['a@example.com', 'b@example.com'], build, tracking);
+
+    expect(result).toEqual({ sent: 1, failed: ['a@example.com'] });
+    expect(sendMail.mock.calls.map((c) => c[0].to)).toEqual(['b@example.com']);
   });
 });

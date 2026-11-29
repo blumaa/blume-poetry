@@ -92,8 +92,12 @@ describe('whole-list send', () => {
 
     expect(res.status).toBe(200);
     expect(subscribers.argsOf('select')).toEqual([['email']]);
-    expect(sendToSubscribers).toHaveBeenCalledWith(['a@example.com', 'b@example.com'], expect.any(Function));
-    expect(start.argsOf('insert')).toEqual([[{ subject: 'Hi', poem_id: null, status: 'sending' }]]);
+    expect(sendToSubscribers).toHaveBeenCalledWith(
+      ['a@example.com', 'b@example.com'],
+      expect.any(Function),
+      expect.objectContaining({ logId: expect.anything() })
+    );
+    expect(start.argsOf('insert')).toEqual([[{ subject: 'Hi', poem_id: null, kind: 'newsletter', status: 'sending' }]]);
     expect(finish.argsOf('update')).toEqual([[{ status: 'sent', recipient_count: 2 }]]);
   });
 

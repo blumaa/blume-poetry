@@ -21,6 +21,8 @@ export const queryKeys = {
         ? (['admin', 'subscribers'] as const)
         : (['admin', 'subscribers', filter] as const),
     sendData: () => ['admin', 'send-data'] as const,
+    emails: () => ['admin', 'emails'] as const,
+    email: (id: string) => ['admin', 'emails', id] as const,
     stats: () => ['admin', 'stats'] as const,
   },
   poem: {
