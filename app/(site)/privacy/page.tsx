@@ -32,10 +32,20 @@ export default function PrivacyPage() {
             link in any email.
           </p>
 
+          <h2 className={styles.heading}>Email Tracking</h2>
+          <p>
+            Newsletter, new-poem and comment-reply emails contain a small image and
+            tracked links. When you open an email or click a link in it, we record which
+            email, your email address, the time, the link clicked, and your mail
+            app&apos;s browser identifier. This tells us whether emails are read. Blocking
+            images in your mail app stops open tracking. The plain-text version of each
+            email has no tracking.
+          </p>
+
           <h2 className={styles.heading}>Analytics</h2>
           <p>
             We use Vercel Analytics to understand how visitors use the site. This collects
-            anonymous usage data and does not track individual users.
+            anonymous usage data and does not track individual visitors on the site.
           </p>
 
           <h2 className={styles.heading}>Comments and Likes</h2>

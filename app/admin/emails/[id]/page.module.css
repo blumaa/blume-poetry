@@ -1,0 +1,31 @@
+.title {
+  font-weight: 400;
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--mds-text-primary);
+}
+
+.meta {
+  margin-bottom: 1.5rem;
+  color: var(--mds-text-muted);
+}
+
+.heading {
+  font-weight: 400;
+  font-size: 1.125rem;
+  margin: 2rem 0 1rem;
+  color: var(--mds-text-primary);
+}
+
+.stateMessage {
+  color: var(--mds-text-muted);
+}
+
+.errorText {
+  color: var(--mds-status-danger);
+}
+
+.url {
+  word-break: break-all;
+  color: var(--mds-text-primary);
+}

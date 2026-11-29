@@ -77,8 +77,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No active subscribers' }, { status: 400 });
     }
 
-    const logId = await startEmailLog(adminSupabase, { subject, poem_id: poemId ?? null });
-    const result = await sendToSubscribers(subscribers.map((s) => s.email), build);
+    const logId = await startEmailLog(adminSupabase, { subject, poem_id: poemId ?? null, kind: 'newsletter' });
+    const result = await sendToSubscribers(subscribers.map((s) => s.email), build, {
+      client: adminSupabase,
+      logId,
+    });
     await finishEmailLog(adminSupabase, logId, result);
 
     const { sent, failed } = result;

@@ -3,6 +3,7 @@ import type { Database } from '@/lib/supabase/types';
 
 type Client = SupabaseClient<Database>;
 type EmailLogStatus = Database['public']['Enums']['email_log_status'];
+export type EmailKind = Database['public']['Enums']['email_kind'];
 
 /**
  * Logs a whole-list send before the first mail goes out. Throws on failure:
@@ -10,7 +11,7 @@ type EmailLogStatus = Database['public']['Enums']['email_log_status'];
  */
 export async function startEmailLog(
   client: Client,
-  entry: { subject: string; poem_id: string | null }
+  entry: { subject: string; poem_id: string | null; kind: EmailKind }
 ): Promise<string> {
   const { data } = await client
     .from('email_logs')
@@ -41,4 +42,27 @@ export async function finishEmailLog(
     .update({ status: outcomeStatus(result), recipient_count: result.sent })
     .eq('id', id);
   if (error) console.error('Failed to finish email log:', error);
+}
+
+/**
+ * Records one recipient of a send before their mail goes out, so the pixel
+ * and links have a row to count against. Throws: nothing is sent yet.
+ */
+export async function startEmailSend(client: Client, logId: string, recipient: string): Promise<string> {
+  const { data } = await client
+    .from('email_sends')
+    .insert({ email_log_id: logId, recipient })
+    .select('id')
+    .single()
+    .throwOnError();
+  return data.id;
+}
+
+/**
+ * Removes the row of a mail that failed to send. Reported, not thrown: the
+ * caller is already raising the send error.
+ */
+export async function dropEmailSend(client: Client, sendId: string) {
+  const { error } = await client.from('email_sends').delete().eq('id', sendId);
+  if (error) console.error('Failed to drop email send:', error);
 }

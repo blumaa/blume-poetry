@@ -69,7 +69,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ sent: 0, recipientCount: 0 });
       }
 
-      logId = await startEmailLog(supabase, { subject, poem_id: poem.id });
+      logId = await startEmailLog(supabase, { subject, poem_id: poem.id, kind: 'poem' });
     } catch (err) {
       await releaseClaim(supabase, poemId);
       throw err;
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     const result = await sendToSubscribers(recipients, (email) => {
       const poemEmail = { title: poem.title, content, slug: poem.slug, unsubscribeEmail: email };
       return { subject, html: generatePoemEmailHtml(poemEmail), text: generatePoemEmailText(poemEmail) };
-    });
+    }, { client: supabase, logId });
     await finishEmailLog(supabase, logId, result);
 
     const { sent, failed } = result;
