@@ -93,10 +93,11 @@ describe('POST /api/admin/notify-poem', () => {
 
   it('emails every active, opted-in subscriber and logs the send', async () => {
     const subscribers = queryMock({ data: subscriberRows });
+    const start = queryMock({ data: { id: 'log-1' } });
     const finish = queryMock();
     adminClient = happyClient({
       subscribers: [subscribers],
-      email_logs: [queryMock({ data: { id: 'log-1' } }), finish],
+      email_logs: [start, finish],
     });
 
     const res = await post({ poemId: POEM.id });
@@ -107,7 +108,12 @@ describe('POST /api/admin/notify-poem', () => {
       ['status', 'active'],
       ['notify_new_poems', true],
     ]);
-    expect(sendToSubscribers).toHaveBeenCalledWith(['a@example.com', 'b@example.com'], expect.any(Function));
+    expect(sendToSubscribers).toHaveBeenCalledWith(
+      ['a@example.com', 'b@example.com'],
+      expect.any(Function),
+      { client: adminClient, logId: 'log-1' }
+    );
+    expect(start.argsOf('insert')[0][0]).toMatchObject({ kind: 'poem', status: 'sending' });
     expect(finish.argsOf('update')).toEqual([[{ status: 'sent', recipient_count: 2 }]]);
     expect(released()).toBe(false);
   });

@@ -34,6 +34,11 @@ const destinations: NavDestination[] = [
     icon: <Icon name="users" />,
   },
   {
+    href: '/admin/emails',
+    label: 'Emails',
+    icon: <Icon name="mail" />,
+  },
+  {
     href: '/admin/comments',
     label: 'Comments',
     icon: <Icon name="comment" />,

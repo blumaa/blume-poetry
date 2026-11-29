@@ -142,9 +142,52 @@ export type Database = {
           },
         ]
       }
+      email_events: {
+        Row: {
+          created_at: string
+          id: number
+          send_id: string
+          type: Database["public"]["Enums"]["email_event_type"]
+          url: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          send_id: string
+          type: Database["public"]["Enums"]["email_event_type"]
+          url?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          send_id?: string
+          type?: Database["public"]["Enums"]["email_event_type"]
+          url?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_events_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: false
+            referencedRelation: "email_send_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_events_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: false
+            referencedRelation: "email_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_logs: {
         Row: {
           id: string
+          kind: Database["public"]["Enums"]["email_kind"] | null
           poem_id: string | null
           recipient_count: number
           sent_at: string
@@ -153,6 +196,7 @@ export type Database = {
         }
         Insert: {
           id?: string
+          kind?: Database["public"]["Enums"]["email_kind"] | null
           poem_id?: string | null
           recipient_count?: number
           sent_at?: string
@@ -161,6 +205,7 @@ export type Database = {
         }
         Update: {
           id?: string
+          kind?: Database["public"]["Enums"]["email_kind"] | null
           poem_id?: string | null
           recipient_count?: number
           sent_at?: string
@@ -173,6 +218,42 @@ export type Database = {
             columns: ["poem_id"]
             isOneToOne: false
             referencedRelation: "poems"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_sends: {
+        Row: {
+          email_log_id: string
+          id: string
+          recipient: string
+          sent_at: string
+        }
+        Insert: {
+          email_log_id: string
+          id?: string
+          recipient: string
+          sent_at?: string
+        }
+        Update: {
+          email_log_id?: string
+          id?: string
+          recipient?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_sends_email_log_id_fkey"
+            columns: ["email_log_id"]
+            isOneToOne: false
+            referencedRelation: "email_log_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sends_email_log_id_fkey"
+            columns: ["email_log_id"]
+            isOneToOne: false
+            referencedRelation: "email_logs"
             referencedColumns: ["id"]
           },
         ]
@@ -401,7 +482,49 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      email_log_stats: {
+        Row: {
+          clicked: number | null
+          clicks: number | null
+          id: string | null
+          kind: Database["public"]["Enums"]["email_kind"] | null
+          opened: number | null
+          opens: number | null
+          recipients: number | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["email_log_status"] | null
+          subject: string | null
+        }
+        Relationships: []
+      }
+      email_send_stats: {
+        Row: {
+          clicks: number | null
+          email_log_id: string | null
+          first_opened_at: string | null
+          id: string | null
+          last_opened_at: string | null
+          opens: number | null
+          recipient: string | null
+          sent_at: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_sends_email_log_id_fkey"
+            columns: ["email_log_id"]
+            isOneToOne: false
+            referencedRelation: "email_log_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sends_email_log_id_fkey"
+            columns: ["email_log_id"]
+            isOneToOne: false
+            referencedRelation: "email_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       add_comment: {
@@ -465,6 +588,15 @@ export type Database = {
           reactions: Json
         }[]
       }
+      record_email_event: {
+        Args: {
+          p_send_id: string
+          p_type: Database["public"]["Enums"]["email_event_type"]
+          p_url?: string
+          p_user_agent?: string
+        }
+        Returns: undefined
+      }
       search_poems: {
         Args: {
           p_collection?: Database["public"]["Enums"]["poem_collection"]
@@ -500,6 +632,8 @@ export type Database = {
       }
     }
     Enums: {
+      email_event_type: "open" | "click"
+      email_kind: "poem" | "newsletter" | "comment_reply"
       email_log_status: "sending" | "sent" | "partial" | "failed"
       emoji_category:
         | "smileys"
@@ -641,6 +775,8 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      email_event_type: ["open", "click"],
+      email_kind: ["poem", "newsletter", "comment_reply"],
       email_log_status: ["sending", "sent", "partial", "failed"],
       emoji_category: [
         "smileys",

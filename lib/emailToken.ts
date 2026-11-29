@@ -23,7 +23,8 @@ function getSecret(): string {
   return secret;
 }
 
-function sign(payload: string): string {
+/** HMAC-SHA256 of `payload` with the email secret. Shared by every signed mail link. */
+export function sign(payload: string): string {
   return createHmac('sha256', getSecret()).update(payload).digest('base64url');
 }
 
@@ -37,7 +38,8 @@ export function createEmailToken(email: string, purpose: EmailTokenPurpose): str
   return `${payload}.${sign(`${purpose}:${normalized}`)}`;
 }
 
-function signaturesMatch(signature: string, expected: string): boolean {
+/** Constant-time compare of two signatures. */
+export function signaturesMatch(signature: string, expected: string): boolean {
   const signatureBuf = Buffer.from(signature);
   const expectedBuf = Buffer.from(expected);
 
