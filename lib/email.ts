@@ -29,7 +29,7 @@ function buildUnsubscribeUrl(email: string): string {
  * An emailed poem is an excerpt: half its lines, then a link to the rest.
  *
  * The excerpt is sized against the whole poem so the lines it does show break
- * where the site breaks them, and the link names the site rather than the
+ * where the site breaks them, and the link names the site as well as the
  * action, so the reader knows where "the rest" lives. A poem short enough to
  * survive the cut whole is offered plainly instead of teased.
  */
@@ -40,7 +40,7 @@ function poemExcerpt(content: string) {
     html: renderPoemHtmlForEmail(excerpt, { fitTo: content }),
     text: renderPoemTextForEmail(excerpt),
     linkLabel: truncated
-      ? `Continue reading on ${new URL(getSiteUrl()).host.replace(/^www\./, '')}`
+      ? `Read the rest of this poem on ${new URL(getSiteUrl()).host.replace(/^www\./, '')}`
       : `Read on ${SITE_NAME}`,
   };
 }

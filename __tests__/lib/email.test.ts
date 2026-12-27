@@ -252,7 +252,7 @@ describe('an emailed poem is an excerpt', () => {
     expect(body).not.toContain('three');
     expect(body).not.toContain('four');
 
-    expect(body).toContain('Continue reading on blumenouspoetry.com');
+    expect(body).toContain('Read the rest of this poem on blumenouspoetry.com');
     expect(body).toContain(`${SITE}/poem/tide`);
   });
 
@@ -266,6 +266,6 @@ describe('an emailed poem is an excerpt', () => {
 
     expect(html).toContain('only');
     expect(html).toContain('Read on Blumenous Poetry');
-    expect(html).not.toContain('Continue reading');
+    expect(html).not.toContain('Read the rest of this poem');
   });
 });
