@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSiteUrl } from '@/lib/config';
 import { parseSendId, recordEmailEvent } from '@/lib/emailEvents';
-import { verifyClick } from '@/lib/emailTracking';
+import { isFontStylesheet, verifyClick } from '@/lib/emailTracking';
 
 // Only links the site signed redirect: never an open redirect.
 export async function GET(
@@ -16,6 +16,8 @@ export async function GET(
     return NextResponse.redirect(`${getSiteUrl()}/`, 302);
   }
 
-  recordEmailEvent(sendId, 'click', url, request.headers.get('user-agent'));
+  if (!isFontStylesheet(url)) {
+    recordEmailEvent(sendId, 'click', url, request.headers.get('user-agent'));
+  }
   return NextResponse.redirect(url, 302);
 }

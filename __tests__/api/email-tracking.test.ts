@@ -92,6 +92,14 @@ describe('click redirect', () => {
     });
   });
 
+  it('serves the font link in mail already sent, but records no click', async () => {
+    const font = 'https://fonts.googleapis.com/css2?family=X&display=swap';
+    const res = await click(request(clickUrl(SEND_ID, font)), paramsFor(SEND_ID));
+
+    expect(res.headers.get('location')).toBe(font);
+    expect(afterCallbacks).toHaveLength(0);
+  });
+
   it('sends a swapped link home and records nothing', async () => {
     const signed = new URL(clickUrl(SEND_ID, target));
     signed.searchParams.set('u', 'https://evil.test/');

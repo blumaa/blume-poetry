@@ -77,6 +77,16 @@ describe('trackedHtml', () => {
     expect(out).toContain(`${SITE}/notifications?token=abc&action=off`);
   });
 
+  it('leaves a stylesheet link direct: loading a font is not a click', () => {
+    const font = '<link href="https://fonts.googleapis.com/css2?family=X&display=swap" rel="stylesheet">';
+    expect(trackedHtml(font + html, SEND)).toContain(font);
+  });
+
+  it('tracks a link whose href is not its first attribute', () => {
+    const [url] = hrefs(trackedHtml('<a target="_blank" href="https://example.com/">x</a>', SEND));
+    expect(new URL(url).searchParams.get('u')).toBe('https://example.com/');
+  });
+
   it('adds one pixel just before the body closes', () => {
     const out = trackedHtml(html, SEND);
     expect(out.match(/<img /g)).toHaveLength(1);

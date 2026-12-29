@@ -32,14 +32,22 @@ function isDirect(url: string): boolean {
   return url.startsWith(`${site}/api/unsubscribe`) || url.startsWith(`${site}/notifications`);
 }
 
+/** Font stylesheet. Mail sent before 2026-12-29 routes it through the click URL; loading it is no click. */
+export function isFontStylesheet(url: string): boolean {
+  return url.startsWith('https://fonts.googleapis.com/');
+}
+
+/** `<a>` only: mail apps load `<link>` themselves, no reader involved. */
+const TRACKABLE_LINK = /(<a\s(?:[^>]*?\s)?)href="(https?:\/\/[^"]+)"/gi;
+
 const unescapeAttr = (value: string) => value.replace(/&amp;/g, '&');
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;');
 
 /** The mail's HTML with tracked links and a pixel. Plain-text parts stay untracked. */
 export function trackedHtml(html: string, sendId: string): string {
-  const linked = html.replace(/href="(https?:\/\/[^"]+)"/g, (whole, raw: string) => {
+  const linked = html.replace(TRACKABLE_LINK, (whole, before: string, raw: string) => {
     const url = unescapeAttr(raw);
-    return isDirect(url) ? whole : `href="${escapeAttr(clickUrl(sendId, url))}"`;
+    return isDirect(url) ? whole : `${before}href="${escapeAttr(clickUrl(sendId, url))}"`;
   });
   const pixel = `<img src="${pixelUrl(sendId)}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px;">`;
   return linked.includes('</body>') ? linked.replace('</body>', `${pixel}\n</body>`) : linked + pixel;
